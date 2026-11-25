@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Otolingo 🦉 - Atrapa la Palabra</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Arial Rounded MT Bold', Arial, sans-serif;
+}
+
+body {
+    background: #f0f7ff;
+    text-align: center;
+    padding: 15px;
+    color: #4B4B4B;
+}
+
+h1 {
+    color: #58CC02;
+    font-size: 30px;
+    margin-bottom: 10px;
+}
+
+.panel-objetivo {
+    background: white;
+    max-width: 600px;
+    margin: 0 auto 15px auto;
+    padding: 12px 25px;
+    border-radius: 15px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 18px;
+}
+
+.objetivo-actual {
+    font-size: 22px;
+    color: #2B70C9;
+    font-weight: bold;
+}
+
+#contenedor {
+    width: 600px;
+    max-width: 95%;
+    margin: auto;
+    position: relative;
+}
+
+canvas {
+    width: 100%;
+    background: linear-gradient(#87CEEB, #E0F6FF);
+    border: 5px solid #2B70C9;
+    border-radius: 15px;
+    display: block;
+}
+
+#menu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(43, 112, 201, 0.9);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+    gap: 15px;
+    padding: 20px;
+}
+
+#menu h2 {
+    font-size: 32px;
+}
+
+button {
+    background: #58CC02;
+    border: none;
+    padding: 14px 35px;
+    border-radius: 15px;
+    font-size: 20px;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+    box-shadow: 0 4px 0 #46A302;
+}
+
+button:hover {
+    background: #61e002;
+}
+
+button:active {
+    transform: translateY(4px);
+    box-shadow: none;
+}
+
+.instrucciones {
+    margin-top: 12px;
+    color: #2B70C9;
+    font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<h1>🦉 Otolingo: Atrapa la Palabra</h1>
+
+<div class="panel-objetivo">
+    <div>❤️ Vidas: <span id="vidas">3</span></div>
+    <div class="objetivo-actual">Busca: <span id="objetivo">🐕 Perro</span></div>
+    <div>🏆 Puntos: <span id="puntos">0</span></div>
+</div>
+
+<div id="contenedor">
+    <canvas id="juego" width="600" height="450"></canvas>
+
+    <div id="menu">
+        <h2 id="tituloMenu">¡Atrapa la palabra correcta!</h2>
+        <p id="mensajeMenu">Mueve al búho para atrapar la traducción en Otomí que cae del cielo.</p>
+        <button onclick="iniciar()">JUGAR</button>
+    </div>
+</div>
+
+<p class="instrucciones">⬅️ ➡️ Usa las flechas del teclado para mover al búho</p>
+
+<script>
+const canvas = document.getElementById("juego");
+const ctx = canvas.getContext("2d");
+const menu = document.getElementById("menu");
+
+const vocabulario = [
+    { imagen: "🐕", palabra: "F'yo", nombre: "Perro" },
+    { imagen: "🐱", palabra: "Mixtu", nombre: "Gato" },
+    { imagen: "🏠", palabra: "Nguu", nombre: "Casa" },
+    { imagen: "💧", palabra: "Deje", nombre: "Agua" },
+    { imagen: "🌽", palabra: "Dethä", nombre: "Maíz" },
+    { imagen: "☀️", palabra: "Jädi", nombre: "Sol" },
+    { imagen: "🌙", palabra: "Zänä", nombre: "Luna" },
+    { imagen: "👋", palabra: "Jaxia", nombre: "Hola" }
+];
+
+let jugador;
+let palabrasCayendo = [];
+let objetivoActual;
+let puntos = 0;
+let vidas = 3;
+let jugando = false;
+let teclas = {};
+let temporizadorSpawn = 0;
+
+function iniciar() {
+    puntos = 0;
+    vidas = 3;
+    palabrasCayendo = [];
+    temporizadorSpawn = 0;
+
+    jugador = {
+        x: 260,
+        y: 375,
+        w: 80,
+        h: 60,
+        velocidad: 7
+    };
+
+    elegirNuevoObjetivo();
+    actualizarUI();
+
+    jugando = true;
+    menu.style.display = "none";
+    actualizar();
+}
+
+function elegirNuevoObjetivo() {
+    const indice = Math.floor(Math.random() * vocabulario.length);
+    objetivoActual = vocabulario[indice];
+    document.getElementById("objetivo").textContent = `${objetivoActual.imagen} ${objetivoActual.nombre}`;
+}
+
+function crearPalabra() {
+    // 50% de probabilidad de que caiga la palabra correcta
+    let item;
+    if (Math.random() < 0.5) {
+        item = objetivoActual;
+    } else {
+        item = vocabulario[Math.floor(Math.random() * vocabulario.length)];
+    }
+
+    palabrasCayendo.push({
+        x: Math.random() * (canvas.width - 110) + 10,
+        y: -40,
+        w: 100,
+        h: 40,
+        texto: item.palabra,
+        esCorrecta: item.palabra === objetivoActual.palabra,
+        velocidad: 2.2 + (puntos * 0.03)
+    });
+}
+
+function actualizarUI() {
+    document.getElementById("puntos").textContent = puntos;
+    document.getElementById("vidas").textContent = vidas;
+}
+
+function colision(a, b) {
+    return a.x < b.x + b.w &&
+           a.x + a.w > b.x &&
+           a.y < b.y + b.h &&
+           a.y + a.h > b.y;
+}
+
+function mover() {
+    if (teclas["ArrowLeft"] && jugador.x > 0) {
+        jugador.x -= jugador.velocidad;
+    }
+    if (teclas["ArrowRight"] && jugador.x + jugador.w < canvas.width) {
+        jugador.x += jugador.velocidad;
+    }
+
+    temporizadorSpawn++;
+    if (temporizadorSpawn > 85) {
+        crearPalabra();
+        temporizadorSpawn = 0;
+    }
+
+    for (let i = palabrasCayendo.length - 1; i >= 0; i--) {
+        let p = palabrasCayendo[i];
+        p.y += p.velocidad;
+
+        // Verificar si el búho atrapó la palabra
+        if (colision(jugador, p)) {
+            if (p.texto === objetivoActual.palabra) {
+                puntos += 10;
+                elegirNuevoObjetivo();
+                // Limpiar palabras actuales para evitar confusión con el nuevo objetivo
+                palabrasCayendo = [];
+                actualizarUI();
+                break;
+            } else {
+                vidas--;
+                palabrasCayendo.splice(i, 1);
+                actualizarUI();
+                if (vidas <= 0) {
+                    terminarJuego();
+                    return;
+                }
+            }
+            continue;
+        }
+
+        // Eliminar si sale de la pantalla
+        if (p.y > canvas.height) {
+            palabrasCayendo.splice(i, 1);
+        }
+    }
+}
+
+function dibujar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Suelo verde
+    ctx.fillStyle = "#58CC02";
+    ctx.fillRect(0, 425, canvas.width, 25);
+
+    // Dibujar palabras cayendo
+    palabrasCayendo.forEach(p => {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#FFC800";
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#2B70C9";
+        ctx.font = "bold 18px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(p.texto, p.x + p.w / 2, p.y + 26);
+    });
+
+    // Dibujar jugador (Búho)
+    ctx.font = "55px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🦉", jugador.x + jugador.w / 2, jugador.y + 45);
+}
+
+function terminarJuego() {
+    jugando = false;
+    menu.style.display = "flex";
+    document.getElementById("tituloMenu").textContent = "💔 ¡Juego Terminado!";
+    document.getElementById("mensajeMenu").textContent = `Puntuación final: ${puntos} puntos`;
+    menu.querySelector("button").textContent = "JUGAR DE NUEVO";
+}
+
+function actualizar() {
+    if (!jugando) return;
+    mover();
+    dibujar();
+    requestAnimationFrame(actualizar);
+}
+
+document.addEventListener("keydown", e => {
+    teclas[e.key] = true;
+});
+
+document.addEventListener("keyup", e => {
+    teclas[e.key] = false;
+});
+</script>
+
+</body>
+</html>
